@@ -371,6 +371,7 @@ export function createPitLane(canvas, years, cb = {}) {
     dark: new THREE.MeshLambertMaterial({ color: "#262626" }),
     tyreStack: new THREE.MeshLambertMaterial({ color: "#1e1e1e" }),
   };
+  const coverMat = new THREE.MeshLambertMaterial({ color: "#8d9a92" });
   const garageG = buildGarageGeometries();
   const buggyG = buildBuggyGeometries();
 
@@ -476,28 +477,25 @@ export function createPitLane(canvas, years, cb = {}) {
     loadWallPhoto(`photos/${y.year}_team.jpg`, picMat, 2.7 / 1.8);
     grp.add(banner);
 
-    // buggy
+    // buggy (years without a new car show last car under a dust cover)
+    const covered = !years[i].vehicle;
     const car = new THREE.Group();
     const bodyMat = new THREE.MeshStandardMaterial({ color: y.carColor || BRAND_GREEN, roughness: 0.45, metalness: 0.2 });
-    car.add(shadowy(new THREE.Mesh(buggyG.frame, M.frame)));
-    car.add(shadowy(new THREE.Mesh(buggyG.body, bodyMat)));
-    car.add(shadowy(new THREE.Mesh(buggyG.tyre, M.tyre)));
-    car.add(new THREE.Mesh(buggyG.rim, M.rim));
-    car.add(shadowy(new THREE.Mesh(buggyG.dark, M.dark)));
+    const parts = covered
+      ? [[buggyG.frame, coverMat], [buggyG.body, coverMat], [buggyG.tyre, M.tyre], [buggyG.rim, coverMat], [buggyG.dark, coverMat]]
+      : [[buggyG.frame, M.frame], [buggyG.body, bodyMat], [buggyG.tyre, M.tyre], [buggyG.rim, M.rim], [buggyG.dark, M.dark]];
+    for (const [g, m] of parts) car.add(shadowy(new THREE.Mesh(g, m)));
+    if (covered) {
+      // the cover itself: a soft draped shell over the cage
+      const shell = shadowy(new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), coverMat));
+      shell.scale.set(1.45, 1.05, 0.62);
+      shell.position.set(0.05, 0.42, 0);
+      car.add(shell);
+    }
     car.scale.setScalar(1.35);
     car.position.set(0.4, 0.04, FRONT_Z - 3.6);
     car.rotation.y = -Math.PI / 2 + 0.55; // nose out toward the lane
-    if (!years[i].vehicle) car.visible = false; // empty pit (e.g. pandemic years)
     grp.add(car);
-
-    // empty-year props: a covered shape instead of a car
-    if (!years[i].vehicle) {
-      const cover = new THREE.Mesh(new THREE.SphereGeometry(1.6, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: "#7b8a84" }));
-      cover.scale.set(1.5, 0.75, 1);
-      cover.position.set(0.4, 0.04, FRONT_Z - 3.8);
-      cover.rotation.y = 0.5;
-      grp.add(shadowy(cover));
-    }
 
     // toolbox
     const tb = shadowy(new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.1, 0.55), new THREE.MeshLambertMaterial({ color: i % 2 ? "#b8352a" : BRAND_GREEN })));

@@ -235,3 +235,30 @@ img { max-width: 100%; display: block; }
   .lite-pit { transition: transform .3s var(--ease), box-shadow .3s; }
   .lite-pit:hover { transform: translateY(-4px); box-shadow: 0 24px 50px rgba(0,0,0,.45); }
 }
+
+/* ---------- short landscape screens (phones on their side) ---------- */
+@media (max-height: 520px) and (orientation: landscape) {
+  .topbar { padding-top: calc(8px + var(--safe-t)); padding-bottom: 8px; }
+  .hud { gap: 6px; padding-bottom: calc(8px + var(--safe-b)); }
+  .hud__card { width: min(460px, 100%); padding: 8px 8px 8px 14px; border-radius: 18px; }
+  .hud__year { font-size: 22px; }
+  .hud__title { font-size: 13px; margin-top: 2px; }
+  .hud__result { display: none; }
+  .hud .btn { min-height: 38px; padding: 0 16px; font-size: 14px; }
+  .walk-hint { display: none; }
+  .rail button { height: 30px; font-size: 12px; }
+  .arrow { width: 34px; height: 34px; font-size: 20px; }
+  .panel { left: auto; top: 0; width: min(460px, 62vw); height: 100%; border-radius: 0; border: 0; border-left: 1px solid var(--line); transform: translateX(105%); }
+  .panel.is-open { transform: translateX(0); }
+  .panel__grab { display: none; }
+  .panel__head { padding: 14px 18px 6px; }
+  .panel__year { font-size: 48px; }
+  .panel__title { font-size: 16px; margin-top: 4px; }
+  .panel__badges { margin-top: 8px; }
+  .panel__body { padding: 14px 18px 18px; }
+  .panel-scrim { background: transparent; }
+  .intro__title { font-size: 44px; }
+  .intro__logo { width: 44px; margin-bottom: 8px; }
+  .intro__sub { margin-bottom: 14px; }
+  .intro__bar { margin-bottom: 14px; }
+}
