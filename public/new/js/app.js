@@ -4,6 +4,7 @@ import { site, years, photoSlots, PHOTO_DIR, MAX_EXTRA_PHOTOS } from "./content.
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const N = years.length;
+const setHash = (h) => { try { history.replaceState(null, "", h); } catch { /* sandboxed frames */ } };
 
 const els = {
   intro: $("#intro"), introBar: $("#introBar"), enter: $("#enterBtn"), hint: $("#introHint"),
@@ -134,7 +135,7 @@ function setActive(i, fromScene) {
   });
   els.rail.children[i]?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
   if (!fromScene && pit) pit.goTo(i);
-  history.replaceState(null, "", `#${y.year}`);
+  setHash(`#${y.year}`);
 }
 
 els.rail.addEventListener("click", (e) => {
@@ -240,7 +241,7 @@ function openPanel(i) {
   document.body.classList.add("panel-open");
   els.hud.classList.add("is-hidden");
   pit?.setInside(true);
-  history.replaceState(null, "", `#${years[i].year}/open`);
+  setHash(`#${years[i].year}/open`);
   setTimeout(() => els.close.focus({ preventScroll: true }), 300);
 }
 function closePanel() {
@@ -249,7 +250,7 @@ function closePanel() {
   document.body.classList.remove("panel-open");
   els.hud.classList.remove("is-hidden");
   pit?.setInside(false);
-  history.replaceState(null, "", `#${years[current].year}`);
+  setHash(`#${years[current].year}`);
   openIndex = -1;
   setTimeout(() => { if (openIndex < 0) { els.panel.hidden = true; els.scrim.hidden = true; } }, 550);
   lastFocus?.focus?.({ preventScroll: true });
