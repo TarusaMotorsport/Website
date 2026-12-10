@@ -4,6 +4,11 @@ A walk-through 3D Baja pit lane: one pit per season, 2017 to 2026. It lives enti
 `public/new/` and is served at **tarusamotorsport.com/new**. It does not touch the React site:
 Vite copies `public/` into `dist/` unchanged, so `/new/` is a separate static page.
 
+The only change outside `public/new/` is a 5-line script at the top of the root `index.html`:
+if a host answers `/new` with the React app (single-page-app fallback), it hops once to
+`/new/index.html`. It does nothing on any other path, and it can never loop.
+Checked: `npm run build` puts the page in `dist/new/`; works with `npm run dev` and plain static hosting.
+
 ## Edit content (no coding)
 
 | What | Where |

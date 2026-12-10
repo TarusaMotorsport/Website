@@ -4,7 +4,8 @@
   <meta charset="UTF-8" />
   <script>
     // served as /new (no trailing slash)? add it, so relative asset paths resolve
-    if (!/\/$|\.html$/.test(location.pathname)) location.replace(location.pathname + "/" + location.search + location.hash);
+    try { sessionStorage.removeItem("pitlane-hop"); } catch (e) {}
+    if (!/\/$|\.html$/.test(location.pathname)) location.replace(location.pathname + "/index.html" + location.search + location.hash);
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>The Pit Lane · Tarusa Motorsport</title>
