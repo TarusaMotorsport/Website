@@ -17,14 +17,21 @@ Checked: `npm run build` puts the page in `dist/new/`; works with `npm run dev` 
 | Team members per year | `public/new/data/team.csv` (export of *Tarusa_Team_Details.xlsx*, "Team" sheet, as CSV UTF-8) |
 | Year photos | `public/new/photos/<year>_<slot>.jpg` (see `public/new/photos/README.md`) |
 | Member photos | `public/new/photos/team/<firstname_lastname>.jpg` |
+| About, Why hydrogen, Achievements, Media videos/press, Support (UPI, Razorpay, tiers, FAQ), contact | `public/new/js/site.js` |
+| Real 3D car for a pit (optional) | `model` + `modelFit` on that year in `content.js` (a `.glb` under `public/new/assets/models/`) |
 
 Each pit marked `draft: true` in `content.js` shows a small orange dot in the year bar and a
 "Draft content" tag, so you can see what still needs real text. Set it to `false` when done.
 
 ## How it works
 
-- `js/scene.js` builds every 3D asset in code with Three.js (garages, buggies, desert, flags, dust).
-  No model files to download, so it loads fast on phones.
+- `js/scene.js` builds the lane in code with Three.js (garages, desert, flags, dust); `js/buggy.js`
+  builds the detailed buggy and `js/props.js` the garage props (tool chest, jack, helmets, trophies …).
+  The only model file is the real H13 (`assets/models/h13.glb`, 3.8 MB), loaded lazily when you get
+  near the 2026 pit.
+- `js/pages.js` adds the menu and the site pages (About, Achievements, Team, Media, Support us) as
+  overlays on top of the lane. Links: `/new/#about`, `#achievements`, `#team`, `#media`, `#support`,
+  `#support/corporate`, `#support/contact`. The Konami code (↑↑↓↓←→←→) still throws confetti.
 - Phones get a lighter render (no shadows, lower resolution). If the frame rate is still poor the
   page switches itself to the **Lite view** (2D cards). Visitors can toggle 3D / Lite in the header.
 - Links: `/new/#2024` jumps to a pit, `/new/#2024/open` opens it.

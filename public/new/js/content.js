@@ -2,6 +2,7 @@
    TARUSA MOTORSPORT · PIT LANE CONTENT
    --------------------------------------------------------------------------
    This is the ONLY file you need to edit to change what each pit shows.
+   (Text for the About, Achievements, Media and Support pages lives in js/site.js.)
 
    One entry per year. For each year you can set:
      title      short headline shown on the pit sign and panel
@@ -26,7 +27,9 @@
                        A small "Draft" tag is shown on the pit so you can
                        see what still needs real content. Set to false when done.
 
-   Carcolor sets the colour of the buggy parked in that pit (any CSS colour).
+   carColor sets the colour of the buggy parked in that pit (any CSS colour).
+   model (optional) swaps the generic buggy for a real .glb model, e.g. "assets/models/h13.glb".
+   Export from Blender as glTF binary (.glb). Keep it small: under ~5 MB.
    ========================================================================== */
 
 export const site = {
@@ -208,7 +211,10 @@ export const years = [
     event: "SAEINDIA hBaja",
     result: "AIR 1 3D Print Sync · AIR 3 Cost",
     vehicle: "H13",
-    carColor: "#F5FB52",
+    carColor: "#14806a",
+    // the real H13 3D model (from the main site), shown in this pit instead of the generic buggy
+    model: "assets/models/h13.glb",
+    modelFit: { length: 3.4, rotateY: Math.PI },
     draft: false,
     story: [
       "In 2026 Tarusa secured AIR 1 in the 3D Print Sync Event and AIR 3 in the Cost Event, showing the team's strength in advanced manufacturing and cost-effective vehicle development.",
@@ -220,7 +226,7 @@ export const years = [
       { value: "35+", label: "Members" },
     ],
     photos: [
-      { src: "assets/img/car-h13.webp", caption: "H13 · render" },
+      { src: "assets/img/car-h13.webp", caption: "H13 · render", cat: "Cars" },
     ],
   },
 ];

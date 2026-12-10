@@ -1,6 +1,8 @@
 // Tarusa Motorsport · The Pit Lane — procedural 3D Baja pit lane (Three.js)
 import * as THREE from "three";
 import { mergeGeometries } from "./vendor/BufferGeometryUtils.js";
+import { buildBuggy } from "./buggy.js";
+import { buildProps } from "./props.js";
 
 const SP = 12;            // distance between pits (metres)
 const GW = SP - 0.4;      // garage width
@@ -46,16 +48,6 @@ function placed(geo, { p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1] } = {}) {
 }
 function box(w, h, d, p, r) { return placed(new THREE.BoxGeometry(w, h, d), { p, r }); }
 
-const _up = new THREE.Vector3(0, 1, 0);
-function tube(a, b, r = 0.035, seg = 6) {
-  const va = new THREE.Vector3(...a), vb = new THREE.Vector3(...b);
-  const dir = vb.clone().sub(va);
-  const len = dir.length();
-  const g = new THREE.CylinderGeometry(r, r, len, seg, 1, true);
-  const q = new THREE.Quaternion().setFromUnitVectors(_up, dir.normalize());
-  const m = new THREE.Matrix4().compose(va.clone().add(vb).multiplyScalar(0.5), q, new THREE.Vector3(1, 1, 1));
-  return g.applyMatrix4(m);
-}
 function merge(list) {
   const clean = list.map((g) => (g.index ? g.toNonIndexed() : g));
   clean.forEach((g) => { if (!g.attributes.uv) g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); });
@@ -70,77 +62,6 @@ function canvasTex(w, h, draw, renderer) {
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   return t;
-}
-
-// ---------------------------------------------------------------- buggy
-function buildBuggyGeometries() {
-  const frame = [], body = [], tyre = [], rim = [], dark = [];
-  const sides = [-1, 1];
-  // floor rails
-  for (const s of sides) {
-    frame.push(tube([-1.05, 0.38, 0.42 * s], [0.75, 0.38, 0.36 * s]));
-    frame.push(tube([0.75, 0.38, 0.36 * s], [1.25, 0.5, 0.2 * s]));
-    // rear hoop leg
-    frame.push(tube([-0.6, 0.38, 0.45 * s], [-0.48, 1.48, 0.36 * s]));
-    // roof bar
-    frame.push(tube([-0.48, 1.48, 0.36 * s], [0.3, 1.42, 0.33 * s]));
-    // front hoop leg
-    frame.push(tube([0.3, 1.42, 0.33 * s], [0.78, 0.62, 0.34 * s]));
-    frame.push(tube([0.78, 0.62, 0.34 * s], [1.25, 0.62, 0.2 * s]));
-    frame.push(tube([0.78, 0.62, 0.34 * s], [0.75, 0.38, 0.36 * s]));
-    // side impact member
-    frame.push(tube([-0.55, 0.78, 0.46 * s], [0.6, 0.78, 0.4 * s]));
-    // rear bracing
-    frame.push(tube([-0.48, 1.48, 0.36 * s], [-1.1, 0.85, 0.32 * s]));
-    frame.push(tube([-1.1, 0.85, 0.32 * s], [-1.05, 0.38, 0.42 * s]));
-    frame.push(tube([-0.6, 0.78, 0.45 * s], [-1.1, 0.85, 0.32 * s]));
-  }
-  // cross members
-  frame.push(tube([-0.48, 1.48, -0.36], [-0.48, 1.48, 0.36]));
-  frame.push(tube([0.3, 1.42, -0.33], [0.3, 1.42, 0.33]));
-  frame.push(tube([1.25, 0.5, -0.2], [1.25, 0.5, 0.2]));
-  frame.push(tube([1.25, 0.62, -0.2], [1.25, 0.62, 0.2]));
-  frame.push(tube([-1.05, 0.38, -0.42], [-1.05, 0.38, 0.42]));
-  frame.push(tube([-1.1, 0.85, -0.32], [-1.1, 0.85, 0.32]));
-  frame.push(tube([-0.6, 0.38, -0.45], [-0.6, 0.38, 0.45]));
-  frame.push(tube([-0.55, 1.0, -0.42], [-0.55, 1.0, 0.42]));
-  // diagonal
-  frame.push(tube([-0.6, 0.38, -0.45], [-0.48, 1.48, 0.36]));
-
-  // body panels
-  for (const s of sides) {
-    body.push(box(1.25, 0.32, 0.03, [0.05, 0.58, 0.43 * s], [0, 0.05 * s, 0]));
-  }
-  body.push(box(0.6, 0.035, 0.6, [1.02, 0.64, 0], [0, 0, -0.12]));        // hood
-  dark.push(box(0.5, 0.03, 0.42, [1.05, 0.36, 0], [0, 0, 0.35]));         // skid plate
-  frame.push(tube([1.38, 0.45, -0.28], [1.38, 0.45, 0.28], 0.03));       // front bumper
-  frame.push(tube([1.25, 0.5, -0.2], [1.38, 0.45, -0.28], 0.03));
-  frame.push(tube([1.25, 0.5, 0.2], [1.38, 0.45, 0.28], 0.03));
-  dark.push(tube([-1.0, 0.9, 0.3], [-1.08, 2.4, 0.32], 0.012, 4));       // safety flag whip
-  body.push(box(0.05, 0.9, 0.8, [-0.56, 0.95, 0], [0, 0, 0.1]));          // firewall
-  body.push(box(0.75, 0.03, 0.7, [-0.1, 1.5, 0], [0, 0, 0.05]));          // roof panel
-  // seat & engine
-  dark.push(box(0.45, 0.08, 0.5, [-0.2, 0.48, 0]));
-  dark.push(box(0.1, 0.65, 0.5, [-0.45, 0.8, 0], [0, 0, 0.25]));
-  dark.push(box(0.45, 0.4, 0.5, [-0.85, 0.62, 0]));                       // engine
-  dark.push(placed(new THREE.CylinderGeometry(0.06, 0.06, 0.4, 8), { p: [-1.05, 0.9, 0.2], r: [0, 0, 1.2] })); // exhaust
-  dark.push(placed(new THREE.TorusGeometry(0.16, 0.025, 6, 16), { p: [0.32, 0.95, 0], r: [0, Math.PI / 2, 0.5] })); // steering wheel
-
-  // wheels + suspension
-  const wheelPos = [[0.98, 0.36, 0.78], [0.98, 0.36, -0.78], [-0.85, 0.36, 0.8], [-0.85, 0.36, -0.8]];
-  for (const [x, y, z] of wheelPos) {
-    tyre.push(placed(new THREE.CylinderGeometry(0.36, 0.36, 0.28, 18), { p: [x, y, z], r: [Math.PI / 2, 0, 0] }));
-    rim.push(placed(new THREE.CylinderGeometry(0.2, 0.2, 0.3, 12), { p: [x, y, z], r: [Math.PI / 2, 0, 0] }));
-    const zi = z > 0 ? 0.36 : -0.36;
-    dark.push(tube([x - 0.18, 0.42, zi], [x, y + 0.02, z * 0.82], 0.025));
-    dark.push(tube([x + 0.18, 0.42, zi], [x, y + 0.02, z * 0.82], 0.025));
-    // coil-over
-    rim.push(tube([x, y + 0.1, z * 0.8], [x - 0.1 * Math.sign(x), 1.0, zi * 0.9], 0.045, 8));
-  }
-  // hydrogen / fuel tank (shown on all, tinted by "rim" material)
-  rim.push(placed(new THREE.CylinderGeometry(0.12, 0.12, 0.6, 12), { p: [-0.8, 1.0, 0], r: [Math.PI / 2, 0, 0] }));
-
-  return { frame: merge(frame), body: merge(body), tyre: merge(tyre), rim: merge(rim), dark: merge(dark) };
 }
 
 // ---------------------------------------------------------------- garage shell
@@ -373,37 +294,93 @@ export function createPitLane(canvas, years, cb = {}) {
   };
   const coverMat = new THREE.MeshLambertMaterial({ color: "#8d9a92" });
   const garageG = buildGarageGeometries();
-  const buggyG = buildBuggyGeometries();
+  const buggyG = buildBuggy({ detail: tier });
+  const detailMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.35 });
+  const propsG = buildProps({ detail: tier });
+  const propsMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.25 });
+  const trophyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.22, metalness: 0.9 });
+  const tyreMat = new THREE.MeshStandardMaterial({ color: "#1a1a1a", roughness: 0.95, metalness: 0 });
 
   // ---------- canvases for signs
   const fontStack = '"Gilroy", system-ui, sans-serif';
+  // text that always fits: shrink, then wrap onto more lines, then (last resort) ellipsis
+  function fitLines(ctx, text, maxW, maxLines, weight, size, minSize) {
+    const words = String(text || "").split(/\s+/).filter(Boolean);
+    const wrap = (sz) => {
+      ctx.font = `${weight} ${sz}px ${fontStack}`;
+      const lines = []; let cur = "";
+      for (const w of words) {
+        const t = cur ? cur + " " + w : w;
+        if (ctx.measureText(t).width <= maxW || !cur) cur = t; else { lines.push(cur); cur = w; }
+      }
+      if (cur) lines.push(cur);
+      return lines;
+    };
+    // prefer breaking between " · " phrases ("AIR 1 · 3D PRINT SYNC") over breaking inside them
+    const segs = String(text || "").split(/\s+·\s+/).filter(Boolean);
+    if (segs.length > 1 && maxLines > 1) {
+      for (let sz = size; sz >= Math.max(minSize, size * 0.72); sz -= 2) {
+        ctx.font = `${weight} ${sz}px ${fontStack}`;
+        const lines = []; let cur = ""; let ok = true;
+        for (const g of segs) {
+          if (ctx.measureText(g).width > maxW) { ok = false; break; }
+          const t = cur ? cur + " · " + g : g;
+          if (ctx.measureText(t).width <= maxW || !cur) cur = t; else { lines.push(cur); cur = g; }
+        }
+        if (cur) lines.push(cur);
+        if (ok && lines.length <= maxLines) return { size: sz, lines };
+      }
+    }
+    for (let sz = size; sz >= minSize; sz -= 2) {
+      const lines = wrap(sz);
+      if (lines.length <= maxLines && lines.every((l) => ctx.measureText(l).width <= maxW)) return { size: sz, lines };
+    }
+    const lines = wrap(minSize).slice(0, maxLines);
+    let last = lines[lines.length - 1] || "";
+    while (last.length > 1 && ctx.measureText(last + "…").width > maxW) last = last.slice(0, -1);
+    lines[lines.length - 1] = last + (wrap(minSize).length > maxLines || ctx.measureText(last).width > maxW ? "…" : "");
+    return { size: minSize, lines };
+  }
+  function drawFitted(ctx, text, x, y, maxW, maxLines, weight, size, minSize, lineH = 1.02, valign = "middle") {
+    const f = fitLines(ctx, text, maxW, maxLines, weight, size, minSize);
+    ctx.font = `${weight} ${f.size}px ${fontStack}`;
+    const lh = f.size * lineH;
+    const top = valign === "middle" ? y - (lh * (f.lines.length - 1)) / 2 : y;
+    f.lines.forEach((l, i) => ctx.fillText(l, x, top + i * lh));
+    return f;
+  }
+  const TS = tier === "high" ? 2 : 1.25; // texture resolution scale
+
   function signTexture(y) {
-    return canvasTex(1024, 160, (ctx, w, h) => {
+    return canvasTex(1024 * TS, 160 * TS, (ctx, w, h) => {
+      ctx.scale(TS, TS); w /= TS; h /= TS;
       ctx.fillStyle = "#0b1a15"; ctx.fillRect(0, 0, w, h);
       ctx.fillStyle = BRAND_GREEN; ctx.fillRect(0, 0, 330, h);
-      ctx.fillStyle = BRAND_YELLOW; ctx.font = `900 118px ${fontStack}`; ctx.textBaseline = "middle";
-      ctx.fillText(String(y.year), 26, h / 2 + 6);
-      ctx.fillStyle = "#ffffff"; ctx.font = `800 54px ${fontStack}`;
-      ctx.fillText(y.title.toUpperCase().slice(0, 22), 370, h / 2 - 14);
-      ctx.fillStyle = "#9fbcb2"; ctx.font = `600 30px ${fontStack}`;
-      ctx.fillText((y.event || "").toUpperCase().slice(0, 40), 372, h / 2 + 40);
+      ctx.fillStyle = BRAND_YELLOW; ctx.fillRect(0, h - 8, w, 8);
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = BRAND_YELLOW; drawFitted(ctx, String(y.year), 26, h / 2 + 2, 290, 1, 900, 118, 80);
+      ctx.fillStyle = "#ffffff";
+      const sub = (y.event || "").toUpperCase();
+      drawFitted(ctx, y.title.toUpperCase(), 366, sub ? h / 2 - 20 : h / 2, 1024 - 366 - 28, sub ? 1 : 2, 800, 56, 30);
+      if (sub) { ctx.fillStyle = "#9fbcb2"; drawFitted(ctx, sub, 368, h / 2 + 34, 1024 - 368 - 28, 1, 600, 30, 20); }
     }, renderer);
   }
   function bannerTexture(y) {
-    return canvasTex(1024, 300, (ctx, w, h) => {
+    return canvasTex(1024 * TS, 300 * TS, (ctx, w, h) => {
+      ctx.scale(TS, TS); w /= TS; h /= TS;
       const g = ctx.createLinearGradient(0, 0, w, 0);
       g.addColorStop(0, BRAND_GREEN); g.addColorStop(1, "#0b3d31");
       ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = "rgba(245,251,82,.12)";
+      ctx.fillStyle = "rgba(245,251,82,.10)";
       ctx.font = `900 300px ${fontStack}`; ctx.textBaseline = "middle"; ctx.textAlign = "right";
       ctx.fillText(String(y.year).slice(2), w + 10, h / 2 + 20);
       ctx.textAlign = "left";
-      ctx.fillStyle = BRAND_YELLOW; ctx.font = `800 34px ${fontStack}`;
-      ctx.fillText("TARUSA MOTORSPORT", 50, 70);
-      ctx.fillStyle = "#fff"; ctx.font = `900 76px ${fontStack}`;
-      ctx.fillText(String(y.result || y.event || y.title).toUpperCase().slice(0, 24), 48, 160);
-      ctx.fillStyle = "#cde2da"; ctx.font = `600 34px ${fontStack}`;
-      ctx.fillText(String(y.vehicle || "").toUpperCase().slice(0, 44), 50, 235);
+      ctx.fillStyle = BRAND_YELLOW; ctx.font = `800 30px ${fontStack}`;
+      ctx.fillText("TARUSA MOTORSPORT · " + y.year, 50, 56);
+      ctx.fillStyle = "#fff";
+      const main = String(y.result || y.event || y.title).toUpperCase();
+      drawFitted(ctx, main, 48, 150, w - 96, 2, 900, 74, 38, 1.0);
+      if (y.vehicle) { ctx.fillStyle = "#cde2da"; drawFitted(ctx, String(y.vehicle).toUpperCase(), 50, 252, w - 100, 1, 600, 32, 20); }
     }, renderer);
   }
   const flagTex = canvasTex(256, 160, (ctx, w, h) => {
@@ -482,8 +459,8 @@ export function createPitLane(canvas, years, cb = {}) {
     const car = new THREE.Group();
     const bodyMat = new THREE.MeshStandardMaterial({ color: y.carColor || BRAND_GREEN, roughness: 0.45, metalness: 0.2 });
     const parts = covered
-      ? [[buggyG.frame, coverMat], [buggyG.body, coverMat], [buggyG.tyre, M.tyre], [buggyG.rim, coverMat], [buggyG.dark, coverMat]]
-      : [[buggyG.frame, M.frame], [buggyG.body, bodyMat], [buggyG.tyre, M.tyre], [buggyG.rim, M.rim], [buggyG.dark, M.dark]];
+      ? [[buggyG.detail, coverMat], [buggyG.body, coverMat], [buggyG.tyre, tyreMat]]
+      : [[buggyG.detail, detailMat], [buggyG.body, bodyMat], [buggyG.tyre, tyreMat]];
     for (const [g, m] of parts) car.add(shadowy(new THREE.Mesh(g, m)));
     if (covered) {
       // the cover itself: a soft draped shell over the cage
@@ -497,10 +474,13 @@ export function createPitLane(canvas, years, cb = {}) {
     car.rotation.y = -Math.PI / 2 + 0.55; // nose out toward the lane
     grp.add(car);
 
-    // toolbox
-    const tb = shadowy(new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.1, 0.55), new THREE.MeshLambertMaterial({ color: i % 2 ? "#b8352a" : BRAND_GREEN })));
-    tb.position.set(4.3, 0.59, FRONT_Z - 2.6);
-    grp.add(tb);
+    // garage props: tool chest, jack, extinguisher, bench clutter, helmets, cones … (shared geometry)
+    grp.add(shadowy(new THREE.Mesh(propsG.base, propsMat)));
+    if (y.year < 2023) grp.add(shadowy(new THREE.Mesh(propsG.cans, propsMat))); // petrol era: fuel cans
+    // trophies on the shelf for every "AIR n" in the result line
+    const ranks = [...String(y.result || "").matchAll(/AIR\s*(\d+)/gi)].map((m) => +m[1]);
+    const tg = propsG.trophies(ranks);
+    if (tg) grp.add(shadowy(new THREE.Mesh(tg, trophyMat)));
 
     // tyre stacks (instanced later)
     const stacks = [[-4.4, FRONT_Z - 2.0, 4], [-4.4, FRONT_Z - 3.1, 3], [4.4, FRONT_Z - 6.6, 4]];
@@ -533,7 +513,7 @@ export function createPitLane(canvas, years, cb = {}) {
     grp.add(hit);
     hitTargets.push(hit);
 
-    pits.push({ grp, lightMat, sign, car });
+    pits.push({ grp, lightMat, sign, car, year: y });
   });
 
   {
@@ -557,10 +537,10 @@ export function createPitLane(canvas, years, cb = {}) {
     const t = canvasTex(1024, 256, (ctx, w, h) => {
       ctx.fillStyle = "#0b1a15"; ctx.fillRect(0, 0, w, h);
       ctx.fillStyle = BRAND_YELLOW; ctx.fillRect(0, h - 16, w, 16);
-      ctx.fillStyle = "#fff"; ctx.font = `900 96px ${fontStack}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText(text, w / 2, h / 2 - 26);
-      ctx.fillStyle = BRAND_YELLOW; ctx.font = `700 38px ${fontStack}`;
-      ctx.fillText(sub, w / 2, h / 2 + 52);
+      ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      drawFitted(ctx, text, w / 2, h / 2 - 26, w - 80, 1, 900, 96, 50);
+      ctx.fillStyle = BRAND_YELLOW;
+      drawFitted(ctx, sub, w / 2, h / 2 + 52, w - 80, 1, 700, 38, 22);
     }, renderer);
     const face = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: t, toneMapped: false }));
     face.position.set(0, 6.4, 0.09);
@@ -651,6 +631,51 @@ export function createPitLane(canvas, years, cb = {}) {
   const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ size: 0.09, map: dustTex, transparent: true, opacity: 0.55, depthWrite: false }));
   scene.add(dust);
 
+  // ---------- real car models (optional): years[i].model = "assets/models/x.glb"
+  // Loaded only when the visitor gets close to that pit, then swapped in for the procedural buggy.
+  const modelJobs = new Map();
+  async function loadModel(i) {
+    const p = pits[i];
+    const url = p.year.model;
+    if (!url || modelJobs.has(i)) return;
+    modelJobs.set(i, true);
+    try {
+      const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
+        import("./vendor/GLTFLoader.js"), import("./vendor/meshopt_decoder.module.js"),
+      ]);
+      const loader = new GLTFLoader();
+      loader.setMeshoptDecoder(MeshoptDecoder);
+      const gltf = await loader.loadAsync(url);
+      const obj = gltf.scene;
+      obj.traverse((m) => {
+        if (m.isMesh) {
+          m.castShadow = tier === "high"; m.receiveShadow = false;
+          if (m.material) m.material.envMapIntensity = 0.8;
+        }
+      });
+      const fit = p.year.modelFit || {};
+      const b = new THREE.Box3().setFromObject(obj);
+      const size = b.getSize(new THREE.Vector3());
+      const sc = (fit.length || 3.4) / Math.max(size.x, size.z);
+      obj.scale.setScalar(sc);
+      const b2 = new THREE.Box3().setFromObject(obj);
+      const c = b2.getCenter(new THREE.Vector3());
+      obj.position.set(-c.x, -b2.min.y, -c.z);
+      const holder = new THREE.Group();
+      holder.add(obj);
+      holder.rotation.y = (fit.rotateY || 0);
+      holder.position.copy(p.car.position);
+      holder.position.y = 0.06;
+      holder.userData.baseRot = p.car.rotation.y;
+      holder.rotation.y += p.car.rotation.y / 1; // same heading as the buggy it replaces
+      p.grp.add(holder);
+      p.car.visible = false;
+      p.model = holder;
+    } catch (err) {
+      console.warn("car model could not load", url, err);
+    }
+  }
+
   // ================================================================ camera rig
   const state = {
     target: -0.9, pos: -1.6, vel: 0,
@@ -726,7 +751,8 @@ export function createPitLane(canvas, years, cb = {}) {
   canvas.addEventListener("pointercancel", () => { drag = null; });
 
   const onKey = (e) => {
-    if (state.insideTarget > 0.5) return;
+    if (state.paused || state.insideTarget > 0.5 || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     if (["ArrowRight", "ArrowDown", "d", "D", "PageDown"].includes(e.key)) { api.goTo(Math.round(state.target) + 1); e.preventDefault(); }
     if (["ArrowLeft", "ArrowUp", "a", "A", "PageUp"].includes(e.key)) { api.goTo(Math.round(state.target) - 1); e.preventDefault(); }
     if (e.key === "Enter" && state.active >= 0) cb.onPitTap?.(state.active);
@@ -762,6 +788,8 @@ export function createPitLane(canvas, years, cb = {}) {
       state.active = act;
       cb.onActiveChange?.(act);
     }
+    // fetch a pit's real model once the visitor is within two pits of it
+    for (let k = Math.max(0, act - 2); k <= Math.min(N - 1, act + 2); k++) if (pits[k].year.model && !modelJobs.has(k)) loadModel(k);
 
     // camera: lane view
     const x = state.pos * SP;
@@ -791,7 +819,9 @@ export function createPitLane(canvas, years, cb = {}) {
     pits.forEach((p, i) => {
       const on = i === act ? 0.6 + 0.8 * prox : 0.55;
       p.lightMat.color.setRGB(1.5 * on + 0.2, 1.42 * on + 0.18, 1.25 * on + 0.15);
-      p.car.rotation.y = -Math.PI / 2 + 0.55 + (i === act ? Math.sin(time * 0.4) * 0.05 * k : 0);
+      const wob = i === act ? Math.sin(time * 0.4) * 0.05 * k : 0;
+      p.car.rotation.y = -Math.PI / 2 + 0.55 + wob;
+      if (p.model) p.model.rotation.y = (p.year.modelFit?.rotateY || 0) + p.car.rotation.y;
     });
 
     // flag wave

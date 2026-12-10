@@ -1,10 +1,14 @@
 // Tarusa Motorsport · The Pit Lane — UI
-import { site, years, photoSlots, PHOTO_DIR, MAX_EXTRA_PHOTOS } from "./content.js";
+import { years, photoSlots, PHOTO_DIR, MAX_EXTRA_PHOTOS } from "./content.js";
+import { media, contact } from "./site.js";
+import { initPages } from "./pages.js";
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const N = years.length;
-const setHash = (h) => { try { history.replaceState(null, "", h); } catch { /* sandboxed frames */ } };
+let pages = null;         // site pages controller (About, Team, Support …)
+let overlay = false;      // a site page or the menu is covering the lane
+const setHash = (h) => { if (pages?.isOpen()) return; try { history.replaceState(null, "", h); } catch { /* sandboxed frames */ } };
 
 const els = {
   intro: $("#intro"), introBar: $("#introBar"), enter: $("#enterBtn"), hint: $("#introHint"),
@@ -16,7 +20,6 @@ const els = {
   lb: $("#lightbox"), lbImg: $("#lbImg"), lbCap: $("#lbCap"),
   mode: $("#modeBtn"), stage: $("#stage"), lite: $("#lite"), liteTrack: $("#liteTrack"), toast: $("#toast"),
 };
-$("#mainSiteLink").href = site.mainSite;
 
 let pit = null;           // 3D api (null in lite mode)
 let current = 0;          // index of the selected year
@@ -99,16 +102,16 @@ async function yearPhotos(i) {
     // named slots, checked in parallel
     const named = await Promise.all(photoSlots.map(async (slot) => {
       const src = `${PHOTO_DIR}${y.year}_${slot.key}.jpg`;
-      return (await probe(src)) ? { src, caption: `${y.year} · ${slot.label}` } : null;
+      return (await probe(src)) ? { src, caption: `${y.year} · ${slot.label}`, cat: media.categories[slot.key] || slot.label } : null;
     }));
     named.forEach((p) => p && list.push(p));
     // extras: 2024_extra_1.jpg, 2024_extra_2.jpg … until the first missing number
     for (let k = 1; k <= MAX_EXTRA_PHOTOS; k++) {
       const src = `${PHOTO_DIR}${y.year}_extra_${k}.jpg`;
       if (!(await probe(src))) break;
-      list.push({ src, caption: `${y.year}` });
+      list.push({ src, caption: `${y.year}`, cat: media.categories.extra });
     }
-    (y.photos || []).forEach((p) => list.push({ ...p }));
+    (y.photos || []).forEach((p) => list.push({ cat: media.categories.extra, ...p }));
     return list;
   })();
   photoCache.set(i, job);
@@ -295,11 +298,12 @@ els.lb.addEventListener("click", (e) => { if (e.target === els.lb) els.lb.hidden
 
 addEventListener("keydown", (e) => {
   if (!els.lb.hidden) {
-    if (e.key === "Escape") els.lb.hidden = true;
+    if (e.key === "Escape") { els.lb.hidden = true; e.stopImmediatePropagation(); }
     if (e.key === "ArrowRight") showLb(lbIndex + 1);
     if (e.key === "ArrowLeft") showLb(lbIndex - 1);
     return;
   }
+  if (pages?.isOpen()) return;
   if (e.key === "Escape") closePanel();
 });
 
@@ -315,7 +319,7 @@ function carSVG(color) {
 function buildLite() {
   if (els.liteTrack.childElementCount) return;
   els.lite.insertAdjacentHTML("beforeend", `<p class="lite__hint">Swipe through the seasons · tap one to open its pit</p>
-    <footer class="lite__foot"><a href="${site.instagram}" target="_blank" rel="noopener">Instagram</a><a href="${site.linkedin}" target="_blank" rel="noopener">LinkedIn</a><a href="${site.sponsor}">Sponsor us</a><a href="${site.mainSite}">Main site</a></footer>`);
+    <footer class="lite__foot"><a href="#about">About</a><a href="#achievements">Achievements</a><a href="#team">Team</a><a href="#media">Media</a><a href="#support">Support us</a><a href="${contact.instagram}" target="_blank" rel="noopener">Instagram</a><a href="${contact.linkedin}" target="_blank" rel="noopener">LinkedIn</a></footer>`);
   els.liteTrack.innerHTML = years.map((y, i) => `
     <button class="lite-pit" data-i="${i}">
       <div class="lite-pit__garage"><span class="lite-pit__sign">${y.year}</span>${y.vehicle ? carSVG(y.carColor) : ""}</div>
@@ -342,7 +346,7 @@ function toast(msg, ms = 3200) {
 
 async function setMode(m, { save = true } = {}) {
   mode = m;
-  if (save) try { localStorage.setItem("pitlane-mode", m); } catch {}
+  if (save) try { localStorage.setItem("pitlane-mode", m); } catch { /* private mode */ }
   const lite = m === "lite";
   document.body.classList.toggle("is-lite", lite);
   els.lite.hidden = !lite;
@@ -357,7 +361,7 @@ async function setMode(m, { save = true } = {}) {
   } else {
     els.hud.style.display = "";
     if (!pit) await start3D();
-    pit?.setPaused(false);
+    pit?.setPaused(overlay || document.hidden);
   }
 }
 els.mode.onclick = () => setMode(mode === "lite" ? "3d" : "lite");
@@ -374,6 +378,7 @@ async function start3D(onProgress = () => {}) {
     onActiveChange: (i) => setActive(i, true),
     onPitTap: (i) => { if (i === current) openPanel(i); else setActive(i); },
   });
+  if (overlay) pit.setPaused(true);
   onProgress(1);
 }
 
@@ -384,13 +389,46 @@ function parseHash() {
   return i >= 0 ? { i, open: !!m[2] } : null;
 }
 
+// ------------------------------------------------------------------ site pages + menu
+let enterLane = null;     // set by boot(): leaves the intro and walks into the lane
+let pendingDeep = null;
+async function allPhotos() {
+  const lists = await Promise.all(years.map((_, i) => yearPhotos(i)));
+  return lists.reverse().flat();
+}
+pages = initPages({
+  years,
+  team: teamReady,
+  allPhotos,
+  lightbox(list, k) { galleryList = list; showLb(k); els.lb.hidden = false; },
+  lightboxOpen: () => !els.lb.hidden,
+  openYear(year) {
+    const i = years.findIndex((y) => y.year === year);
+    if (i < 0) return;
+    if (!els.intro.classList.contains("is-gone")) {
+      if (enterLane) enterLane({ i, open: true }); else pendingDeep = { i, open: true };
+      return;
+    }
+    if (mode === "3d" && pit) pit.goTo(i);
+    openPanel(i);
+  },
+  onOverlay(open) {
+    overlay = open;
+    document.body.classList.toggle("overlay-open", open);
+    pit?.setPaused(open || mode === "lite" || document.hidden);
+    if (!open && /^#(about|achievements|team|media|support)\b/.test(location.hash)) {
+      setHash(openIndex >= 0 ? `#${years[openIndex].year}/open` : `#${years[current].year}`);
+    }
+  },
+});
+
 (async function boot() {
   const bar = (f) => (els.introBar.style.width = `${Math.round(f * 100)}%`);
   bar(0.15);
-  let saved = null; try { saved = localStorage.getItem("pitlane-mode"); } catch {}
+  let saved = null; try { saved = localStorage.getItem("pitlane-mode"); } catch { /* private mode */ }
   const weak = (navigator.connection && navigator.connection.saveData) || (navigator.deviceMemory && navigator.deviceMemory <= 2);
   const wantLite = saved ? saved === "lite" : weak;
-  const deep = parseHash();
+  let deep = parseHash();
 
   if (wantLite) {
     await setMode("lite", { save: false });
@@ -398,12 +436,15 @@ function parseHash() {
   } else {
     try { await start3D(bar); } catch (err) { console.error(err); await setMode("lite", { save: false }); }
   }
+  deep = pendingDeep || deep;
   setActive(deep ? deep.i : 0, true);
   els.enter.disabled = false;
   els.enter.textContent = mode === "lite" ? "View the history" : "Enter the pit lane";
   if (mode === "lite") els.hint.textContent = "Tap a season to open its pit.";
 
-  const go = () => {
+  const go = (d = deep) => {
+    deep = d;
+    if (d && d.i !== current) setActive(d.i, true);
     els.intro.classList.add("is-gone");
     if (pit) {
       pit.start();
@@ -425,7 +466,8 @@ function parseHash() {
     }
     if (deep?.open) setTimeout(() => openPanel(deep.i), 900);
   };
-  els.enter.onclick = go;
+  els.enter.onclick = () => go(pendingDeep || deep);
+  enterLane = go;
   // pause rendering when the tab is hidden
-  document.addEventListener("visibilitychange", () => pit?.setPaused(document.hidden || mode === "lite"));
+  document.addEventListener("visibilitychange", () => pit?.setPaused(document.hidden || mode === "lite" || overlay));
 })();

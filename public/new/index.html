@@ -40,15 +40,42 @@
 
   <!-- ============ HEADER ============ -->
   <header class="topbar">
-    <a class="brand" href="./" aria-label="Tarusa Motorsport pit lane home">
+    <a class="brand" href="#" data-go-lane aria-label="Tarusa Motorsport pit lane home">
       <img src="assets/img/logo.png" alt="" width="34" height="30" />
       <span class="brand__text"><strong>TARUSA</strong><span class="brand__sub"> MOTORSPORT</span></span>
     </a>
-    <nav class="topbar__nav">
-      <button id="modeBtn" class="chip-btn" type="button" aria-pressed="false" title="Switch between 3D and lite view">Lite view</button>
-      <a id="mainSiteLink" class="chip-btn chip-btn--ghost" href="/">Main site</a>
+    <nav class="topbar__links" aria-label="Site">
+      <a href="#" data-page="lane">Pit lane</a>
+      <a href="#about" data-page="about">About</a>
+      <a href="#achievements" data-page="achievements">Achievements</a>
+      <a href="#team" data-page="team">Team</a>
+      <a href="#media" data-page="media">Media</a>
     </nav>
+    <div class="topbar__nav">
+      <button id="modeBtn" class="chip-btn" type="button" aria-pressed="false" title="Switch between 3D and lite view">Lite view</button>
+      <a class="chip-btn chip-btn--accent" href="#support" data-page="support">Support us</a>
+      <button id="menuBtn" class="menu-btn" type="button" aria-expanded="false" aria-controls="menu" aria-label="Open menu"><span></span><span></span></button>
+    </div>
   </header>
+
+  <!-- ============ MENU ============ -->
+  <div class="menu" id="menu" hidden>
+    <nav class="menu__inner" aria-label="Menu">
+      <a href="#" data-page="lane" class="menu__link"><small>01</small><span>The Pit Lane</span></a>
+      <a href="#about" data-page="about" class="menu__link"><small>02</small><span>About</span></a>
+      <a href="#achievements" data-page="achievements" class="menu__link"><small>03</small><span>Achievements</span></a>
+      <a href="#team" data-page="team" class="menu__link"><small>04</small><span>Team</span></a>
+      <a href="#media" data-page="media" class="menu__link"><small>05</small><span>Media</span></a>
+      <a href="#support" data-page="support" class="menu__link"><small>06</small><span>Support us</span></a>
+      <div class="menu__foot" id="menuFoot"></div>
+    </nav>
+  </div>
+
+  <!-- ============ PAGES (About, Achievements, Team, Media, Support) ============ -->
+  <div class="pageview" id="pageview" hidden role="dialog" aria-modal="true" aria-labelledby="pageTitle">
+    <button class="pageview__close" id="pageClose" type="button">Pit lane</button>
+    <div class="pageview__scroll" id="pageScroll"><div id="pageBody"></div></div>
+  </div>
 
   <!-- ============ 3D STAGE ============ -->
   <main id="stage" class="stage" aria-label="3D pit lane">
@@ -117,6 +144,7 @@
   </div>
 
   <div class="toast" id="toast" role="status" hidden></div>
+  <canvas id="confetti" class="confetti" aria-hidden="true"></canvas>
 
   <noscript><p class="noscript">This page needs JavaScript to show the pit lane.</p></noscript>
   <script type="module" src="js/app.js"></script>
